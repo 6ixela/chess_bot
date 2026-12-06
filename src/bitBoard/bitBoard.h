@@ -39,10 +39,4 @@ void set_bit(U64 *bb, int i);
 void clear_bit(U64 *bb, int i);
 U64 get_bit(U64 *bb, int i);
 
-// get_pos
-// mov east
-// move west
-// move north
-// move south
-
 #endif /* !BITBOARD_H */

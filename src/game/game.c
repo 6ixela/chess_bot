@@ -1,26 +1,8 @@
-// parse fen
-
 #include "game.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-/*
- * Example FEN: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
- */
-
-/*
-typedef struct
-{
-    Piece board[BOARD_SIZE * BOARD_SIZE];
-    Board bitboard;
-    enum COLOR turn;
-    char castling[5];
-    char en_passant[3];
-    int halfmove_clock;
-    int fullmove_number;
-} Game;
-*/
 
 static inline bool valid_square(int sq64)
 {
@@ -198,19 +180,17 @@ Piece getPieceFromGame(const Game *game, int sq64)
 void FEN_to_game(Game *game, const char *fen)
 {
     memset(game, 0, sizeof(Game));
-    int pos = 0; // position on board, 0 = a8, 63 = h1
+
+    int pos = 0;
     int i = 0;
-    // Parse board
     while (fen[i] != ' ')
     {
         if (fen[i] == '/')
         {
-            // Skip, ranks are handled by pos increment
         }
         else if (fen[i] >= '1' && fen[i] <= '8')
         {
-            int empty = fen[i] - '0';
-            pos += empty;
+            pos += fen[i] - '0';
         }
         else
         {
@@ -221,22 +201,21 @@ void FEN_to_game(Game *game, const char *fen)
         }
         i++;
     }
-    i++; // skip space
-    // Turn
+    i++;
     game->turn = (fen[i] == 'w') ? WHITE : BLACK;
-    i += 2; // skip turn and space
-    // Castling
+    i += 2;
     int j = 0;
     while (fen[i] != ' ')
     {
         game->castling[j++] = fen[i++];
     }
     game->castling[j] = '\0';
-    i++; // skip space
-    // En passant
+    i++;
     if (fen[i] == '-')
     {
-        strcpy(game->en_passant, "-");
+        game->en_passant[0] = '-';
+        game->en_passant[1] = ' ';
+        game->en_passant[2] = '\0';
         i++;
     }
     else
@@ -245,12 +224,10 @@ void FEN_to_game(Game *game, const char *fen)
         game->en_passant[1] = fen[i++];
         game->en_passant[2] = '\0';
     }
-    i++; // skip space
-    // Halfmove clock
+    i++;
     game->halfmove_clock = atoi(&fen[i]);
     while (fen[i] != ' ') i++;
-    i++; // skip space
-    // Fullmove number
+    i++;
     game->fullmove_number = atoi(&fen[i]);
 }
 

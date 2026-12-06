@@ -134,28 +134,22 @@ Vector* pawnMove(Game *game, unsigned int src)
     {
         push_back(vector, moveBoard120);
     }
-    moveBoard64 = board64[src] + (pawnPossibleMove[1] * color);
-    moveBoard120 = board120[moveBoard64];
+
     int pawnPosition = board64[src];
-    if (pieceFrom.color == WHITE)
+    bool atStartRank = (pieceFrom.color == WHITE && pawnPosition / 10 == 8) ||
+                       (pieceFrom.color == BLACK && pawnPosition / 10 == 3);
+
+    if (atStartRank)
     {
-        if (pawnPosition / 10 == 8)
+        int intermediateBoard64 = board64[src] + (pawnPossibleMove[0] * color);
+        int intermediateBoard120 = board120[intermediateBoard64];
+        moveBoard64 = board64[src] + (pawnPossibleMove[1] * color);
+        moveBoard120 = board120[moveBoard64];
+
+        if (isPushable(intermediateBoard120, game, &pieceFrom) == 1 &&
+            isPushable(moveBoard120, game, &pieceFrom) == 1)
         {
-            if (isPushable(moveBoard120, game, &pieceFrom) == 1)
-            {
-                push_back(vector, moveBoard120);
-            }
-        }
-        
-    }
-    else
-    {
-        if (pawnPosition / 10 == 3)
-        {
-            if (isPushable(moveBoard120, game, &pieceFrom) == 1)
-            {
-                push_back(vector, moveBoard120);
-            }
+            push_back(vector, moveBoard120);
         }
     }
 
@@ -163,16 +157,12 @@ Vector* pawnMove(Game *game, unsigned int src)
     {
         int moveBoard64 = board64[src] + (pawnPossibleAttack[i] * color);
         int moveBoard120 = board120[moveBoard64];
-        if (isPushable(moveBoard120, game, &pieceFrom))
+        if (isPushable(moveBoard120, game, &pieceFrom) == 2)
         {
-            Piece pieceDst = getPieceFromGame(game, moveBoard120);
-            if (pieceDst.name != EMPTY && pieceFrom.color != pieceDst.color)
-            {
-                push_back(vector, moveBoard120);
-            }
+            push_back(vector, moveBoard120);
         }
     }
-    // TODO en_passant    
+
     return vector;
 }
 

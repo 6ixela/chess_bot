@@ -22,6 +22,7 @@ void displayMove(const Game *game, Vector *vector, unsigned int src)
     size_t cpt = 0;
     for (int i = 0; i < BOARD_SIZE; i++)
     {
+        printf("%d ", BOARD_SIZE - i);
         for (int j = 0; j < BOARD_SIZE; j++)
         {
             unsigned int index = i * BOARD_SIZE + j;
@@ -76,9 +77,9 @@ void displayMove(const Game *game, Vector *vector, unsigned int src)
                 break;
             }
         }
-        printf(RESET "\n"); // Réinitialiser la couleur à la fin de la ligne
+        printf(RESET "\n");
     }
-    printf("\n");
+    printf("  a b c d e f g h\n");
     if (vector && cpt != vector->size)
     {
         fprintf(stderr, "Error, too much move\n");

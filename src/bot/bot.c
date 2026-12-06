@@ -1,35 +1,26 @@
 #include "bot.h"
 
 #include <limits.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
 
 #include "display.h"
 #include "move.h"
 #include "vector.h"
 
-/*
-static const int CENTER_BONUS[64] = {
-    0, 0, 0, 0, 0, 0, 0, 0,
-    0, 1, 1, 1, 1, 1, 1, 0,
-    0, 1, 2, 2, 2, 2, 1, 0,
-    0, 1, 2, 3, 3, 2, 1, 0,
-    0, 1, 2, 3, 3, 2, 1, 0,
-    0, 1, 2, 2, 2, 2, 1, 0,
-    0, 1, 1, 1, 1, 1, 1, 0,
-    0, 0, 0, 0, 0, 0, 0, 0,
-};
-*/
 
 static const int CENTER_BONUS[64] = {
-    1, 1, 1, 1, 1, 1, 1, 1,
-    1, 1, 1, 1, 1, 1, 1, 1,
-    1, 1, 1, 1, 1, 1, 1, 1,
-    1, 1, 1, 1, 1, 1, 1, 1,
-    1, 1, 1, 1, 1, 1, 1, 1,
-    1, 1, 1, 1, 1, 1, 1, 1,
-    1, 1, 1, 1, 1, 1, 1, 1,
-    1, 1, 1, 1, 1, 1, 1, 1,
+    0, 0, 0, 0, 0, 0, 0, 0,
+    0, 1, 1, 1, 1, 1, 1, 0,
+    0, 1, 2, 2, 2, 2, 1, 0,
+    0, 1, 2, 3, 3, 2, 1, 0,
+    0, 1, 2, 3, 3, 2, 1, 0,
+    0, 1, 2, 2, 2, 2, 1, 0,
+    0, 1, 1, 1, 1, 1, 1, 0,
+    0, 0, 0, 0, 0, 0, 0, 0,
 };
 
 static int scorePieceBitboard(U64 bitboard, int base)
@@ -63,9 +54,110 @@ int evalBoard(const Game *game)
     return res;
 }
 
-int alphaBeta(Game *game, int depth, int alpha, int beta,
-              enum COLOR isWhite, int *startPos, int *destPos,
-              int returnMove)
+static int alphaBetaRecursive(Game *game, int depth, int alpha, int beta,
+                              enum COLOR isWhite);
+
+typedef struct {
+    Game game;
+    int src;
+    int dst;
+    int depth;
+    int alpha;
+    int beta;
+    enum COLOR isWhite;
+    int score;
+} AlphaBetaThreadData;
+
+typedef struct {
+    int src;
+    int dst;
+} MoveCandidate;
+
+static int getThreadLimit(size_t candidateCount)
+{
+    long cpuCount = sysconf(_SC_NPROCESSORS_ONLN);
+    int limit = 1;
+    if (cpuCount > 1)
+    {
+        limit = (int)cpuCount;
+    }
+    if (limit > 4)
+    {
+        limit = 4;
+    }
+    if ((size_t)limit > candidateCount)
+    {
+        limit = (int)candidateCount;
+    }
+    return limit > 0 ? limit : 1;
+}
+
+static int evaluateMoveAtDepth(const Game *game, int src, int dst, int depth,
+                                int alpha, int beta, enum COLOR isWhite)
+{
+    Game localGame = *game;
+    Move move;
+    createMove(&localGame, src, dst, &move);
+    doMovement(&localGame, &move);
+    return alphaBetaRecursive(&localGame, depth - 1, alpha, beta,
+                              (isWhite == WHITE) ? BLACK : WHITE);
+}
+
+static MoveCandidate *collectCandidates(const Game *game, enum COLOR isWhite,
+                                       size_t *outCount)
+{
+    size_t capacity = 16;
+    size_t count = 0;
+    MoveCandidate *candidates = calloc(capacity, sizeof(*candidates));
+    if (!candidates)
+    {
+        return NULL;
+    }
+
+    for (size_t i = 0; i < BOARD_SIZE; i++)
+    {
+        for (size_t j = 0; j < BOARD_SIZE; j++)
+        {
+            int src = i * 8 + j;
+            Piece piece = getPieceFromGame(game, src);
+            if (piece.name == EMPTY || piece.color != isWhite)
+                continue;
+
+            Vector *vector = getMoveFromPiece((Game *)game, src);
+            if (vector == NULL)
+            {
+                continue;
+            }
+
+            for (size_t k = 0; k < vector->size; k++)
+            {
+                if (count == capacity)
+                {
+                    capacity *= 2;
+                    MoveCandidate *tmp = realloc(candidates,
+                                                 capacity * sizeof(*candidates));
+                    if (!tmp)
+                    {
+                        free(candidates);
+                        free_vector(vector);
+                        return NULL;
+                    }
+                    candidates = tmp;
+                }
+                candidates[count].src = src;
+                candidates[count].dst = vector->data[k];
+                count++;
+            }
+            free_vector(vector);
+        }
+    }
+
+    *outCount = count;
+    return candidates;
+}
+
+static int alphaBetaRecursive(Game *game, int depth, int alpha, int beta,
+                              enum COLOR isWhite)
 {
     if (depth == 0)
     {
@@ -99,8 +191,8 @@ int alphaBeta(Game *game, int depth, int alpha, int beta,
                 doMovement(game, &move);
 
                 enum COLOR nextColor = (isWhite == WHITE) ? BLACK : WHITE;
-                int val = alphaBeta(game, depth - 1, alpha, beta, nextColor,
-                                    NULL, NULL, 0);
+                int val = alphaBetaRecursive(game, depth - 1, alpha, beta,
+                                            nextColor);
                 undoMovement(game, &move);
                 foundMove = 1;
 
@@ -109,11 +201,6 @@ int alphaBeta(Game *game, int depth, int alpha, int beta,
                     if (val > best)
                     {
                         best = val;
-                        if (returnMove)
-                        {
-                            *startPos = src;
-                            *destPos = dst;
-                        }
                     }
                     if (best > alpha)
                     {
@@ -130,11 +217,6 @@ int alphaBeta(Game *game, int depth, int alpha, int beta,
                     if (val < best)
                     {
                         best = val;
-                        if (returnMove)
-                        {
-                            *startPos = src;
-                            *destPos = dst;
-                        }
                     }
                     if (best < beta)
                     {
@@ -150,6 +232,176 @@ int alphaBeta(Game *game, int depth, int alpha, int beta,
             free_vector(vector);
         }
     }
+
+    if (!foundMove)
+    {
+        return evalBoard(game);
+    }
+
+    return best;
+}
+
+static void *alphaBetaThread(void *arg)
+{
+    AlphaBetaThreadData *data = (AlphaBetaThreadData *)arg;
+    if (data == NULL)
+    {
+        return NULL;
+    }
+
+    data->score = evaluateMoveAtDepth(&data->game, data->src, data->dst,
+                                      data->depth, data->alpha, data->beta,
+                                      data->isWhite);
+    return arg;
+}
+
+int alphaBeta(Game *game, int depth, int alpha, int beta,
+              enum COLOR isWhite, int *startPos, int *destPos,
+              int returnMove)
+{
+    if (startPos != NULL)
+    {
+        *startPos = -1;
+    }
+    if (destPos != NULL)
+    {
+        *destPos = -1;
+    }
+
+    if (depth == 0)
+    {
+        return evalBoard(game);
+    }
+
+    int best = (isWhite == WHITE) ? INT_MIN : INT_MAX;
+    int foundMove = 0;
+
+    if (!returnMove)
+    {
+        return alphaBetaRecursive(game, depth, alpha, beta, isWhite);
+    }
+
+    size_t candidateCount = 0;
+    MoveCandidate *candidates = collectCandidates(game, isWhite, &candidateCount);
+    if (!candidates)
+    {
+        return INT_MIN;
+    }
+    if (candidateCount == 0)
+    {
+        free(candidates);
+        return evalBoard(game);
+    }
+
+    int threadLimit = getThreadLimit(candidateCount);
+    pthread_t *threads = calloc((size_t)threadLimit, sizeof(*threads));
+    AlphaBetaThreadData *threadData = calloc((size_t)threadLimit, sizeof(*threadData));
+    char *threadCreated = calloc((size_t)threadLimit, sizeof(*threadCreated));
+    if (threads == NULL || threadData == NULL || threadCreated == NULL)
+    {
+        free(candidates);
+        free(threads);
+        free(threadData);
+        free(threadCreated);
+        return INT_MIN;
+    }
+
+    enum COLOR nextColor = (isWhite == WHITE) ? BLACK : WHITE;
+    for (size_t batchStart = 0; batchStart < candidateCount; batchStart += (size_t)threadLimit)
+    {
+        size_t batchSize = candidateCount - batchStart;
+        if (batchSize > (size_t)threadLimit)
+        {
+            batchSize = (size_t)threadLimit;
+        }
+
+        memset(threadCreated, 0, (size_t)threadLimit * sizeof(*threadCreated));
+        for (size_t batchIndex = 0; batchIndex < batchSize; batchIndex++)
+        {
+            size_t candidateIndex = batchStart + batchIndex;
+            int src = candidates[candidateIndex].src;
+            int dst = candidates[candidateIndex].dst;
+            threadData[batchIndex].game = *game;
+            threadData[batchIndex].src = src;
+            threadData[batchIndex].dst = dst;
+            threadData[batchIndex].depth = depth - 1;
+            threadData[batchIndex].alpha = alpha;
+            threadData[batchIndex].beta = beta;
+            threadData[batchIndex].isWhite = nextColor;
+            threadData[batchIndex].score = 0;
+
+            if (pthread_create(&threads[batchIndex], NULL, alphaBetaThread,
+                               &threadData[batchIndex]) == 0)
+            {
+                threadCreated[batchIndex] = 1;
+            }
+            else
+            {
+                threadData[batchIndex].score = evaluateMoveAtDepth(
+                    &threadData[batchIndex].game, src, dst,
+                    threadData[batchIndex].depth, alpha, beta,
+                    threadData[batchIndex].isWhite);
+            }
+        }
+
+        for (size_t batchIndex = 0; batchIndex < batchSize; batchIndex++)
+        {
+            if (threadCreated[batchIndex])
+            {
+                pthread_join(threads[batchIndex], NULL);
+            }
+
+            int val = threadData[batchIndex].score;
+            foundMove = 1;
+            size_t candidateIndex = batchStart + batchIndex;
+            int src = candidates[candidateIndex].src;
+            int dst = candidates[candidateIndex].dst;
+
+            if (isWhite == WHITE)
+            {
+                if (val > best)
+                {
+                    best = val;
+                    if (startPos != NULL)
+                    {
+                        *startPos = src;
+                    }
+                    if (destPos != NULL)
+                    {
+                        *destPos = dst;
+                    }
+                }
+                if (best > alpha)
+                {
+                    alpha = best;
+                }
+            }
+            else
+            {
+                if (val < best)
+                {
+                    best = val;
+                    if (startPos != NULL)
+                    {
+                        *startPos = src;
+                    }
+                    if (destPos != NULL)
+                    {
+                        *destPos = dst;
+                    }
+                }
+                if (best < beta)
+                {
+                    beta = best;
+                }
+            }
+        }
+    }
+
+    free(candidates);
+    free(threads);
+    free(threadData);
+    free(threadCreated);
 
     if (!foundMove)
     {

@@ -1,124 +1,60 @@
 #include "bitBoard.h"
 
 #include <stdio.h>
+#include <string.h>
 
-static bool isNumber(char c)
+static inline void set_piece(Board *board, int square, char piece)
 {
-    char val = c - '0';
-    return val > 0 && val <= 8 ? val : 0;
-}
-
-static bool isLetter(char c)
-{
-    return c == 'k' || c == 'K' || c == 'q' || c == 'Q' || c == 'r' || c == 'R'
-        || c == 'n' || c == 'N' || c == 'b' || c == 'B' || c == 'p' || c == 'P';
-}
-
-static void shiftBitBoard(Board *board, char val)
-{
-    board->BBishop <<= val;
-    board->BKing <<= val;
-    board->BKnight <<= val;
-    board->BPawn <<= val;
-    board->BQueen <<= val;
-    board->BRook <<= val;
-    board->WBishop <<= val;
-    board->WKing <<= val;
-    board->WKnight <<= val;
-    board->WPawn <<= val;
-    board->WQueen <<= val;
-    board->WRook <<= val;
-}
-
-static void putPiece(Board* board, char pieceName)
-{
-    switch (pieceName)
+    U64 bit = 1ull << square;
+    switch (piece)
     {
-    case 'k':
-        board->BKing |= 1;
-        break;
-    case 'K':
-        board->WKing |= 1;
-        break;
-    case 'b':
-        board->BBishop |= 1;
-        break;
-    case 'B':
-        board->WBishop |= 1;
-        break;
-    case 'n':
-        board->BKnight |= 1;
-        break;
-    case 'N':
-        board->WKnight |= 1;
-        break;
-    case 'r':
-        board->BRook |= 1;
-        break;
-    case 'R':
-        board->WRook |= 1;
-        break;
-    case 'q':
-        board->BQueen |= 1;
-        break;
-    case 'Q':
-        board->WQueen |= 1;
-        break;
-    case 'p':
-        board->BPawn |= 1;
-        break;
-    case 'P':
-        board->WPawn |= 1;
-        break;
-    default:
-        break;
+    case 'k': board->BKing  |= bit; break;
+    case 'K': board->WKing  |= bit; break;
+    case 'q': board->BQueen |= bit; break;
+    case 'Q': board->WQueen |= bit; break;
+    case 'r': board->BRook  |= bit; break;
+    case 'R': board->WRook  |= bit; break;
+    case 'b': board->BBishop|= bit; break;
+    case 'B': board->WBishop|= bit; break;
+    case 'n': board->BKnight|= bit; break;
+    case 'N': board->WKnight|= bit; break;
+    case 'p': board->BPawn  |= bit; break;
+    case 'P': board->WPawn  |= bit; break;
     }
 }
 
 err createBoard(char *fen, Board *board)
 {
+    memset(board, 0, sizeof(Board));
     if (fen == NULL)
     {
         fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR";
     }
-    char check = 0;
-    bool wasNumber = 0;
-    int count = 0;
-    for (size_t i = 0; fen[i] != 0 && fen[i] != ' '; i++)
+
+    int square = 0;
+    for (size_t i = 0; fen[i] && fen[i] != ' '; i++)
     {
         char c = fen[i];
         if (c == '/')
         {
-            wasNumber = 0;
-            check++;
+            continue;
+        }
+        if (c >= '1' && c <= '8')
+        {
+            square += c - '0';
         }
         else
         {
-            if (isNumber(c) && wasNumber == 0)
-            {
-                wasNumber = 1;
-                c -= '0';
-                shiftBitBoard(board, c);
-                count += c;
-            }
-            else if (isLetter(c))
-            {
-                wasNumber = 0;
-                putPiece(board, c);
-                count++;
-                if (count != 64)
-                {
-                    shiftBitBoard(board, 1);
-                }
-            }
-            else
+            if (square >= 64)
             {
                 return -1;
             }
+            set_piece(board, square, c);
+            square++;
         }
     }
 
-    return check == 8;
+    return (square == 64) ? 0 : -1;
 }
 
 static void printBoard(char board[])
