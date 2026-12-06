@@ -69,7 +69,7 @@ Test(concat_vec, test_vec) {
     push_back(vector2, 5);
     Vector *vector = concat_vectors(vector1, vector2);
     cr_assert_eq(vector->data[4], 5, "Expected %s\nbut got %s", vector->data[4], 5);
-    cr_assert_eq(vector->capacity, 5, "Expected %s\nbut got %s", vector->capacity, 8);
+    cr_assert_eq(vector->capacity, 5, "Expected %s\nbut got %s", vector->capacity, 5);
     cr_assert_eq(vector->size, 5, "Expected %s\nbut got %s", vector->size, 5);
     print_vector(vector);
     free_vector(vector);
@@ -80,7 +80,7 @@ Test(concat_vec1, test_vec) {
     push_back(vector1, 1);
     push_back(vector1, 2);
     Vector *vector = concat_vectors(vector1, NULL);
-    cr_assert_eq(vector->data[1], 2, "Expected %s\nbut got %s", vector->data[4], 5);
+    cr_assert_eq(vector->data[1], 2, "Expected %s\nbut got %s", vector->data[1], 2);
     cr_assert_eq(vector->capacity, 2, "Expected %s\nbut got %s", vector->capacity, 8);
     cr_assert_eq(vector->size, 2, "Expected %s\nbut got %s", vector->size, 5);
     free_vector(vector);
@@ -91,7 +91,7 @@ Test(concat_vec2, test_vec) {
     push_back(vector1, 1);
     push_back(vector1, 2);
     Vector *vector = concat_vectors(NULL, vector1);
-    cr_assert_eq(vector->data[1], 2, "Expected %s\nbut got %s", vector->data[4], 5);
+    cr_assert_eq(vector->data[1], 2, "Expected %s\nbut got %s", vector->data[1], 2);
     cr_assert_eq(vector->capacity, 2, "Expected %s\nbut got %s", vector->capacity, 8);
     cr_assert_eq(vector->size, 2, "Expected %s\nbut got %s", vector->size, 5);
     free_vector(vector);
