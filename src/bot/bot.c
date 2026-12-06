@@ -99,6 +99,17 @@ static int evaluateMoveAtDepth(const Game *game, int src, int dst, int depth,
     Move move;
     createMove(&localGame, src, dst, &move);
     doMovement(&localGame, &move);
+
+    if (isInCheck(&localGame, isWhite))
+    {
+        return (isWhite == WHITE) ? INT_MIN : INT_MAX;
+    }
+
+    if (depth <= 1)
+    {
+        return evalBoard(&localGame);
+    }
+
     return alphaBetaRecursive(&localGame, depth - 1, alpha, beta,
                               (isWhite == WHITE) ? BLACK : WHITE);
 }
@@ -131,22 +142,31 @@ static MoveCandidate *collectCandidates(const Game *game, enum COLOR isWhite,
 
             for (size_t k = 0; k < vector->size; k++)
             {
-                if (count == capacity)
+                int dst = vector->data[k];
+                Game test_game = *game;
+                Move move;
+                createMove(&test_game, src, dst, &move);
+                doMovement(&test_game, &move);
+
+                if (!isInCheck(&test_game, isWhite))
                 {
-                    capacity *= 2;
-                    MoveCandidate *tmp = realloc(candidates,
-                                                 capacity * sizeof(*candidates));
-                    if (!tmp)
+                    if (count == capacity)
                     {
-                        free(candidates);
-                        free_vector(vector);
-                        return NULL;
+                        capacity *= 2;
+                        MoveCandidate *tmp = realloc(candidates,
+                                                     capacity * sizeof(*candidates));
+                        if (!tmp)
+                        {
+                            free(candidates);
+                            free_vector(vector);
+                            return NULL;
+                        }
+                        candidates = tmp;
                     }
-                    candidates = tmp;
+                    candidates[count].src = src;
+                    candidates[count].dst = dst;
+                    count++;
                 }
-                candidates[count].src = src;
-                candidates[count].dst = vector->data[k];
-                count++;
             }
             free_vector(vector);
         }
@@ -189,6 +209,12 @@ static int alphaBetaRecursive(Game *game, int depth, int alpha, int beta,
                 Move move;
                 createMove(game, src, dst, &move);
                 doMovement(game, &move);
+
+                if (isInCheck(game, isWhite))
+                {
+                    undoMovement(game, &move);
+                    continue;
+                }
 
                 enum COLOR nextColor = (isWhite == WHITE) ? BLACK : WHITE;
                 int val = alphaBetaRecursive(game, depth - 1, alpha, beta,
@@ -235,7 +261,11 @@ static int alphaBetaRecursive(Game *game, int depth, int alpha, int beta,
 
     if (!foundMove)
     {
-        return evalBoard(game);
+        if (isInCheck(game, isWhite))
+        {
+            return (isWhite == WHITE) ? -100000 + depth : 100000 - depth;
+        }
+        return 0;
     }
 
     return best;
@@ -405,7 +435,11 @@ int alphaBeta(Game *game, int depth, int alpha, int beta,
 
     if (!foundMove)
     {
-        return evalBoard(game);
+        if (isInCheck(game, isWhite))
+        {
+            return (isWhite == WHITE) ? -100000 + depth : 100000 - depth;
+        }
+        return 0;
     }
 
     return best;

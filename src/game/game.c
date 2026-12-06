@@ -180,6 +180,7 @@ Piece getPieceFromGame(const Game *game, int sq64)
 void FEN_to_game(Game *game, const char *fen)
 {
     memset(game, 0, sizeof(Game));
+    game->en_passant_target = -1;
 
     int pos = 0;
     int i = 0;
@@ -213,16 +214,14 @@ void FEN_to_game(Game *game, const char *fen)
     i++;
     if (fen[i] == '-')
     {
-        game->en_passant[0] = '-';
-        game->en_passant[1] = ' ';
-        game->en_passant[2] = '\0';
+        game->en_passant_target = -1;
         i++;
     }
     else
     {
-        game->en_passant[0] = fen[i++];
-        game->en_passant[1] = fen[i++];
-        game->en_passant[2] = '\0';
+        int file = fen[i++] - 'a';
+        int rank = fen[i++] - '1';
+        game->en_passant_target = (7 - rank) * 8 + file;
     }
     i++;
     game->halfmove_clock = atoi(&fen[i]);
@@ -235,4 +234,166 @@ bool bothKingsAlive(const Game *game)
 {
     return __builtin_popcountll(game->bitboard.WKing) == 1 &&
            __builtin_popcountll(game->bitboard.BKing) == 1;
+}
+
+static U64 getOccupied(const Game *game)
+{
+    U64 white = game->bitboard.WPawn | game->bitboard.WKnight | game->bitboard.WBishop |
+                game->bitboard.WRook | game->bitboard.WQueen | game->bitboard.WKing;
+    U64 black = game->bitboard.BPawn | game->bitboard.BKnight | game->bitboard.BBishop |
+                game->bitboard.BRook | game->bitboard.BQueen | game->bitboard.BKing;
+    return white | black;
+}
+
+static U64 getWhitePieces(const Game *game)
+{
+    return game->bitboard.WPawn | game->bitboard.WKnight | game->bitboard.WBishop |
+           game->bitboard.WRook | game->bitboard.WQueen | game->bitboard.WKing;
+}
+
+static U64 getBlackPieces(const Game *game)
+{
+    return game->bitboard.BPawn | game->bitboard.BKnight | game->bitboard.BBishop |
+           game->bitboard.BRook | game->bitboard.BQueen | game->bitboard.BKing;
+}
+
+bool isSquareAttacked(const Game *game, int square, enum COLOR by_color)
+{
+    if (!valid_square(square))
+        return false;
+
+    U64 mask = 1ull << square;
+    U64 occupied = getOccupied(game);
+
+    if (by_color == WHITE)
+    {
+        U64 pawn_attacks = 0;
+        U64 pawns = game->bitboard.WPawn;
+        pawn_attacks |= (pawns & ~0x0101010101010101ull) >> 9;
+        pawn_attacks |= (pawns & ~0x8080808080808080ull) >> 7;
+        if (pawn_attacks & mask)
+            return true;
+
+        U64 knights = game->bitboard.WKnight;
+        static const int knight_offsets[8] = {-17, -15, -10, -6, 6, 10, 15, 17};
+        for (int k = 0; k < 8; k++)
+        {
+            int from = square + knight_offsets[k];
+            if (valid_square(from) && (knights & (1ull << from)))
+                return true;
+        }
+
+        U64 bishops_queens = game->bitboard.WBishop | game->bitboard.WQueen;
+        static const int bishop_dirs[4] = {-9, -7, 7, 9};
+        for (int d = 0; d < 4; d++)
+        {
+            int dir = bishop_dirs[d];
+            for (int s = square + dir; valid_square(s); s += dir)
+            {
+                U64 sm = 1ull << s;
+                if (occupied & sm)
+                {
+                    if (bishops_queens & sm)
+                        return true;
+                    break;
+                }
+            }
+        }
+
+        U64 rooks_queens = game->bitboard.WRook | game->bitboard.WQueen;
+        static const int rook_dirs[4] = {-8, -1, 1, 8};
+        for (int d = 0; d < 4; d++)
+        {
+            int dir = rook_dirs[d];
+            for (int s = square + dir; valid_square(s); s += dir)
+            {
+                U64 sm = 1ull << s;
+                if (occupied & sm)
+                {
+                    if (rooks_queens & sm)
+                        return true;
+                    break;
+                }
+            }
+        }
+
+        U64 king = game->bitboard.WKing;
+        static const int king_offsets[8] = {-9, -8, -7, -1, 1, 7, 8, 9};
+        for (int k = 0; k < 8; k++)
+        {
+            int from = square + king_offsets[k];
+            if (valid_square(from) && (king & (1ull << from)))
+                return true;
+        }
+    }
+    else
+    {
+        U64 pawn_attacks = 0;
+        U64 pawns = game->bitboard.BPawn;
+        pawn_attacks |= (pawns & ~0x8080808080808080ull) << 7;
+        pawn_attacks |= (pawns & ~0x0101010101010101ull) << 9;
+        if (pawn_attacks & mask)
+            return true;
+
+        U64 knights = game->bitboard.BKnight;
+        static const int knight_offsets[8] = {-17, -15, -10, -6, 6, 10, 15, 17};
+        for (int k = 0; k < 8; k++)
+        {
+            int from = square + knight_offsets[k];
+            if (valid_square(from) && (knights & (1ull << from)))
+                return true;
+        }
+
+        U64 bishops_queens = game->bitboard.BBishop | game->bitboard.BQueen;
+        static const int bishop_dirs[4] = {-9, -7, 7, 9};
+        for (int d = 0; d < 4; d++)
+        {
+            int dir = bishop_dirs[d];
+            for (int s = square + dir; valid_square(s); s += dir)
+            {
+                U64 sm = 1ull << s;
+                if (occupied & sm)
+                {
+                    if (bishops_queens & sm)
+                        return true;
+                    break;
+                }
+            }
+        }
+
+        U64 rooks_queens = game->bitboard.BRook | game->bitboard.BQueen;
+        static const int rook_dirs[4] = {-8, -1, 1, 8};
+        for (int d = 0; d < 4; d++)
+        {
+            int dir = rook_dirs[d];
+            for (int s = square + dir; valid_square(s); s += dir)
+            {
+                U64 sm = 1ull << s;
+                if (occupied & sm)
+                {
+                    if (rooks_queens & sm)
+                        return true;
+                    break;
+                }
+            }
+        }
+
+        U64 king = game->bitboard.BKing;
+        static const int king_offsets[8] = {-9, -8, -7, -1, 1, 7, 8, 9};
+        for (int k = 0; k < 8; k++)
+        {
+            int from = square + king_offsets[k];
+            if (valid_square(from) && (king & (1ull << from)))
+                return true;
+        }
+    }
+
+    return false;
+}
+
+bool isInCheck(const Game *game, enum COLOR color)
+{
+    U64 king_bb = (color == WHITE) ? game->bitboard.WKing : game->bitboard.BKing;
+    int king_sq = __builtin_ctzll(king_bb);
+    return isSquareAttacked(game, king_sq, (color == WHITE) ? BLACK : WHITE);
 }

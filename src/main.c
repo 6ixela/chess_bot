@@ -15,8 +15,13 @@ int main(void)
                 "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
     Move move;
 
+    printf("Starting game...\n");
+    fflush(stdout);
+
     while (bothKingsAlive(&game))
     {
+        printf("Displaying board...\n");
+        fflush(stdout);
         displayMove(&game, NULL, UINT_MAX);
         int src = -1;
         int dst = -1;
@@ -24,6 +29,7 @@ int main(void)
         {
             char input[10];
             printf("Enter your move (src-dst): ");
+            fflush(stdout);
             if (scanf("%s", input) != 1)
             {
                 printf("Invalid input.\n");
@@ -63,7 +69,12 @@ int main(void)
         }
         else
         {
-            alphaBeta(&game, 7, INT_MIN, INT_MAX, game.turn, &src, &dst, 1);
+            int depth = 7;
+            printf("AI thinking (depth %d)...\n", depth);
+            fflush(stdout);
+            alphaBeta(&game, depth, INT_MIN, INT_MAX, game.turn, &src, &dst, 1);
+            printf("AI move: src=%d, dst=%d\n", src, dst);
+            fflush(stdout);
             if (src < 0 || dst < 0)
             {
                 break;

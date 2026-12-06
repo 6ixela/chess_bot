@@ -2,6 +2,7 @@
 #define MOVE_H
 
 #include "game.h"
+#include "piece.h"
 #include "vector.h"
 
 typedef enum {
@@ -9,6 +10,7 @@ typedef enum {
     CAPTURE,
     PROMOTION,
     CASTLE,
+    EN_PASSANT,
 } MoveType;
 
 typedef struct Move
@@ -17,6 +19,9 @@ typedef struct Move
     unsigned int from;
     unsigned int to;
     Piece piece_captured;
+    enum NamePiece promotion_piece;
+    unsigned int castling_rook_from;
+    unsigned int castling_rook_to;
 
 } Move;
 
@@ -33,7 +38,5 @@ Vector *queenMove(Game *game, unsigned int src);
 Vector *rookMove(Game *game, unsigned int move);
 Vector *bishopMove(Game *game, unsigned int src);
 Vector *knightMove(Game *game, unsigned int src);
-
-// void move(Piece *piece, unsigned int src, unsigned int dst);
 
 #endif /* MOVE_H */
