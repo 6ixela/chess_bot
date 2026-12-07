@@ -35,8 +35,4 @@ inline U64 getBlack(Board *board)
 err createBoard(char *fen, Board *board);
 void printBitBoard(Board *board);
 
-void set_bit(U64 *bb, int i);
-void clear_bit(U64 *bb, int i);
-U64 get_bit(U64 *bb, int i);
-
 #endif /* !BITBOARD_H */

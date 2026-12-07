@@ -245,18 +245,6 @@ static U64 getOccupied(const Game *game)
     return white | black;
 }
 
-static U64 getWhitePieces(const Game *game)
-{
-    return game->bitboard.WPawn | game->bitboard.WKnight | game->bitboard.WBishop |
-           game->bitboard.WRook | game->bitboard.WQueen | game->bitboard.WKing;
-}
-
-static U64 getBlackPieces(const Game *game)
-{
-    return game->bitboard.BPawn | game->bitboard.BKnight | game->bitboard.BBishop |
-           game->bitboard.BRook | game->bitboard.BQueen | game->bitboard.BKing;
-}
-
 bool isSquareAttacked(const Game *game, int square, enum COLOR by_color)
 {
     if (!valid_square(square))

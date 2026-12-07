@@ -497,23 +497,3 @@ Vector* queenMove(Game *game, unsigned int src)
     Vector *vec = concat_vectors(bishopMove(game, src), rookMove(game, src));
     return vec;
 }
-
-static void generateAllMoves(const Game *game, enum COLOR color, Vector *moves)
-{
-    for (int sq = 0; sq < 64; sq++)
-    {
-        Piece piece = getPieceFromGame(game, sq);
-        if (piece.name == EMPTY || piece.color != color)
-            continue;
-
-        Vector *piece_moves = getMoveFromPiece((Game *)game, sq);
-        if (piece_moves)
-        {
-            for (size_t i = 0; i < piece_moves->size; i++)
-            {
-                push_back(moves, sq * 64 + piece_moves->data[i]);
-            }
-            free_vector(piece_moves);
-        }
-    }
-}

@@ -99,18 +99,3 @@ void printBitBoard(Board *bitBoard)
     putPieceIntoBoard(bitBoard->WRook, board, 'R');
     printBoard(board);
 }
-
-void set_bit(U64 *bb, int i)
-{
-    *bb |= 1ull << i;
-}
-
-void clear_bit(U64 *bb, int i)
-{
-    *bb &= ~(1ull << i);
-}
-
-U64 get_bit(U64 *bb, int i)
-{
-    return *bb & (1ull << i);
-}
