@@ -3,6 +3,8 @@ set(SOURCES_TESTS
     test_game.c
     test_vector.c
     test_move.c
+    test_pawn_move.c
+    test_eval_comprehensive.c
 )
 
 
